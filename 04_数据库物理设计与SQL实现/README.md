@@ -14,11 +14,15 @@
 | `validate_queries.sql` | 使用 8 条原始查询构造临时视图并对结果进行断言 |
 | `validate_constraints.sql` | PostgreSQL 原生 PL/pgSQL 负向及边界测试，测试结束回滚 |
 | `run_all.sql` | psql 一键运行入口，失败立即停止 |
-| `compatibility_test.py` | SQLite 辅助测试程序，非 PostgreSQL 验收 |
-| `compatibility_results.txt` | 本次实际运行的 SQLite 辅助测试输出 |
-| `AI生成结果及修改说明.md` | 本次 AI 生成方案、修正及人工复核要点 |
+| `postgresql_run.log` | 本次 PostgreSQL 16 原生完整运行日志（含 8 查询结果与全部校验） |
+| `运行截图.pdf` | PostgreSQL 16 原生运行截图（服务器版本、建表、8 条查询、校验、完成标志） |
+| `compatibility_results.txt` | 早期 SQLite 辅助验证日志（已被原生 PostgreSQL 验收取代，仅存档） |
+| `AI生成结果及人工修改记录.md` / `.pdf` | 本次 AI 生成方案、人工修改记录及复核要点 |
 
-**执行边界：** 当前生成环境未安装 PostgreSQL/MySQL，尝试 apt 安装因 DNS 解析失败，亦未能取得 PostgreSQL 二进制包。因此尚未完成 PostgreSQL 16 原生执行，也没有原生运行截图。当前实测为 SQLite 3.46.1 辅助回归：仅转换 identity 和 PostgreSQL 正则运算符后执行建表、数据、8 条查询及数据一致性检查，并逐条验证负向测试 SQL。该测试不验证 PostgreSQL 原生 identity、类型精度与长度、PL/pgSQL、优化器或并发语义；Python Decimal 独立复算了全部成绩。**不可将辅助日志作为 PostgreSQL 实测证据提交。** 运行下列原生流程后再验收与截图。
+**验收状态：** 已使用 Docker 中的 PostgreSQL 16 完成原生验收——`run_all.sql` 一次跑通，末尾输出
+`ALL POSTGRESQL CHECKS COMPLETED` 且 psql 退出码为 0（完整日志见 `postgresql_run.log`）。
+16 表、19 索引、281 行数据、8 条查询、25 项一致性检查、23 项负向/3 项边界约束测试全部通过。
+`compatibility_results.txt` 为早期环境未安装 PostgreSQL 时的 SQLite 辅助回归日志，仅作存档，不作为原生验收证据。
 
 ## 2. PostgreSQL 16 运行方式
 
@@ -44,7 +48,7 @@ set -o pipefail
 psql -X -h localhost -U postgres -d university_teaching -v ON_ERROR_STOP=1 -f run_all.sql 2>&1 | tee postgresql_run.log
 ```
 
-`run_all.sql` 依次显示服务器版本、建表与索引、初始化数据、查询结果、查询断言、数据检查、原生约束测试。末尾出现 `ALL POSTGRESQL CHECKS COMPLETED` 且 psql 退出码为 0 才表示脚本跑完。该标志尚未在本次生成环境中实测。
+`run_all.sql` 依次显示服务器版本、建表与索引、初始化数据、查询结果、查询断言、数据检查、原生约束测试。末尾出现 `ALL POSTGRESQL CHECKS COMPLETED` 且 psql 退出码为 0 才表示脚本跑完。该标志已在 PostgreSQL 16 原生环境中实测通过（见 `postgresql_run.log`）。
 
 **重复运行：** 创建库与初始化均针对空库，不含 DROP / TRUNCATE，不会静默清空已有数据。如果仅复核初始化后的演示库，运行：
 
@@ -141,4 +145,4 @@ PostgreSQL 主键、UNIQUE 约束自动建立唯一 B-tree 索引；外键列不
 
 ## 8. 验证覆盖及限制
 
-辅助测试已执行：16 表、19 索引、281 行、8 条查询、25 项一致性检查零违规、23 项非法操作被拒绝、未分专业/多管理员/补考/缓考/未出分/重修等边界检查、回滚及密码哈希抽检。原生验收脚本对负向测试检查 PostgreSQL SQLSTATE（23505 唯一约束、23503 外键、23502 非空、23514 CHECK），并回滚所有临时测试写入。原生脚本尚未在真实 PostgreSQL 运行；不得用辅助测试声称完成任务四的真实服务器验收。跨表并发、业务授权和 JDBC 事务测试也尚未执行。
+原生验收已在 PostgreSQL 16 完成并全部通过：16 表、19 索引、281 行、8 条查询、25 项一致性检查零违规、23 项负向非法操作被拒绝（SQLSTATE 23505/23503/23502/23514）、3 项边界测试通过，所有测试写入统一回滚；覆盖未分专业/多管理员/补考通过/失败/缺考、缓考缺考记 0、未出分、重修、退课恢复等边界场景及密码哈希抽检。跨表并发、业务授权和 JDBC 事务测试属于任务五，不在本任务验收范围内。
