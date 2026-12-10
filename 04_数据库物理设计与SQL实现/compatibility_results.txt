@@ -1,0 +1,174 @@
+辅助兼容性验证：Python 3.13.5 / SQLite 3.46.1
+非 PostgreSQL 运行日志；不包含 CREATE DATABASE、identity 自增、PL/pgSQL 或 PostgreSQL 并发测试。
+
+[建表、初始化及索引]
+tables: 16
+explicit indexes: 19
+PRAGMA foreign_key_check: 0 violations
+
+[业务查询 Q01-Q08]
+Q01
+student_id | student_name | gender | major_id | enrollment_year
+S013 | 许诺 | MALE | M12 | 2025
+S023 | 沈嘉 | MALE | M03 | 2025
+S003 | 陈宇 | MALE | NULL | 2026
+(3 rows)
+
+Q02
+course_id | course_name | credits | hours
+CR01 | 数据库系统 | 3 | 48
+CR09 | 生物信息学 | 3 | 48
+CR11 | 操作系统 | 3 | 48
+CR04 | 计算机网络 | 2 | 32
+CR10 | 地理信息系统 | 2 | 32
+CR12 | 机器学习 | 2 | 32
+(6 rows)
+
+Q03
+student_id | course_name | class_id | weekday | start_section | end_section | start_week | end_week | building | room_number
+S001 | 数据库系统 | 1001 | 1 | 1 | 2 | 1 | 16 | 教学楼1 | 101
+S001 | 数据库系统 | 1001 | 3 | 5 | 6 | 1 | 16 | 教学楼1 | 101
+(2 rows)
+
+Q04
+class_id | student_id | student_name | original_score | final_score
+1001 | S001 | 林晨 | 84 | 84
+1001 | S002 | 周宁 | 50 | 60
+1011 | S021 | 宋哲 | 85 | 85
+1011 | S022 | 唐悦 | NULL | NULL
+1012 | S023 | 沈嘉 | NULL | NULL
+(5 rows)
+
+Q05
+class_id | course_id | capacity | selected_count
+1001 | CR01 | 4 | 2
+1002 | CR02 | 30 | 2
+1003 | CR03 | 30 | 2
+1004 | CR04 | 30 | 2
+1005 | CR05 | 30 | 2
+1006 | CR06 | 30 | 2
+1007 | CR07 | 30 | 2
+1008 | CR08 | 30 | 2
+1009 | CR09 | 30 | 2
+1010 | CR10 | 30 | 2
+1011 | CR11 | 30 | 2
+(11 rows)
+
+Q06
+class_id | course_id | capacity
+1001 | CR01 | 4
+1002 | CR02 | 30
+(2 rows)
+
+Q07
+student_id | student_name | college_id
+S003 | 陈宇 | C03
+S004 | 王悦 | C04
+(2 rows)
+
+Q08
+college_name | course_id | course_name | class_count | selected_count | graded_count | average_score | pass_rate_pct | exemption_count
+计算机学院 | CR01 | 数据库系统 | 1 | 2 | 2 | 72.0 | 100.0 | 10
+软件学院 | CR02 | 软件工程 | 1 | 2 | 2 | 52.0 | 0.0 | 0
+数学与统计学院 | CR03 | 离散数学 | 1 | 2 | 2 | 72.0 | 100.0 | 0
+电子信息学院 | CR04 | 计算机网络 | 1 | 2 | 1 | 80.0 | 100.0 | 0
+物理科学与技术学院 | CR05 | 大学物理 | 1 | 2 | 2 | 73.0 | 100.0 | 0
+经济与管理学院 | CR06 | 微观经济学 | 1 | 2 | 2 | 80.5 | 100.0 | 0
+外国语言文学学院 | CR07 | 大学英语 | 1 | 2 | 2 | 88.0 | 100.0 | 0
+文学院 | CR08 | 中国文学概论 | 1 | 2 | 2 | 74.5 | 100.0 | 0
+生命科学学院 | CR09 | 生物信息学 | 1 | 2 | 2 | 77.5 | 100.0 | 0
+测绘学院 | CR10 | 地理信息系统 | 1 | 2 | 2 | 82.0 | 100.0 | 0
+计算机学院 | CR11 | 操作系统 | 1 | 2 | 1 | 85.0 | 100.0 | 0
+软件学院 | CR12 | 机器学习 | 1 | 1 | 0 | NULL | NULL | 0
+(12 rows)
+
+PASS: 8 queries; expected row counts and representative results
+
+[数据行数与跨表一致性]
+table_name | row_count
+audit_log | 12
+classroom | 12
+college | 10
+course | 12
+enrollment | 25
+enrollment_log | 28
+exemption | 10
+grade | 23
+major | 12
+semester | 10
+session_teacher | 15
+student | 24
+teacher | 12
+teaching_class | 14
+teaching_session | 14
+user_account | 48
+(16 rows)
+
+rule_name | violations
+audit_exemption_reference | 0
+audit_grade_reference | 0
+class_no_experiment_weights | 0
+class_over_capacity | 0
+class_time_conflict | 0
+class_without_session | 0
+classroom_capacity | 0
+enrollment_first_time_invalid | 0
+enrollment_log_first_missing | 0
+enrollment_log_outside_window | 0
+enrollment_log_state_mismatch | 0
+exemption_conflicts_enrollment | 0
+grade_exam_after_update | 0
+grade_final_wrong | 0
+grade_lab_for_non_lab_course | 0
+grade_on_dropped_enrollment | 0
+grade_original_missing_or_wrong | 0
+grade_weight_not_configured | 0
+room_time_conflict | 0
+same_course_same_semester | 0
+selected_unavailable_class | 0
+session_without_teacher | 0
+student_major_college | 0
+student_time_conflict | 0
+teacher_time_conflict | 0
+(25 rows)
+
+PASS: 16 tables; 281 rows; all 25 business checks passed
+PASS: independent Decimal validation of all grade records
+
+[负向完整性约束辅助测试]
+PASS: duplicate PK [SQLITE_CONSTRAINT_PRIMARYKEY]
+PASS: NOT NULL [SQLITE_CONSTRAINT_NOTNULL]
+PASS: missing foreign key [SQLITE_CONSTRAINT_FOREIGNKEY]
+PASS: student college/major mismatch [SQLITE_CONSTRAINT_FOREIGNKEY]
+PASS: duplicate semester [SQLITE_CONSTRAINT_UNIQUE]
+PASS: invalid academic year [SQLITE_CONSTRAINT_CHECK]
+PASS: duplicate classroom [SQLITE_CONSTRAINT_UNIQUE]
+PASS: capacity positive [SQLITE_CONSTRAINT_CHECK]
+PASS: weights exceed one [SQLITE_CONSTRAINT_CHECK]
+PASS: partial NULL weights [SQLITE_CONSTRAINT_CHECK]
+PASS: invalid weekday [SQLITE_CONSTRAINT_CHECK]
+PASS: duplicate session teacher [SQLITE_CONSTRAINT_PRIMARYKEY]
+PASS: duplicate enrollment [SQLITE_CONSTRAINT_UNIQUE]
+PASS: duplicate grade shared PK [SQLITE_CONSTRAINT_PRIMARYKEY]
+PASS: out-of-range score [SQLITE_CONSTRAINT_CHECK]
+PASS: invalid makeup final score [SQLITE_CONSTRAINT_CHECK]
+PASS: completed exam missing score [SQLITE_CONSTRAINT_CHECK]
+PASS: duplicate exemption [SQLITE_CONSTRAINT_UNIQUE]
+PASS: duplicate username [SQLITE_CONSTRAINT_UNIQUE]
+PASS: duplicate student identity [SQLITE_CONSTRAINT_UNIQUE]
+PASS: invalid role identity [SQLITE_CONSTRAINT_CHECK]
+PASS: referenced student deletion [SQLITE_CONSTRAINT_FOREIGNKEY]
+PASS: referenced class deletion [SQLITE_CONSTRAINT_FOREIGNKEY]
+
+[边界情况辅助测试]
+PASS: NULL major allowed
+PASS: multiple college admins
+PASS: makeup pass -> 60
+PASS: makeup failure preserves original
+PASS: deferred absence and subsequent makeup
+PASS: pending grade
+PASS: retake history
+PASS: test data rolled back
+PASS: demo password hash verification
+
+辅助验证通过。PostgreSQL 16 原生验收仍需执行 run_all.sql。
