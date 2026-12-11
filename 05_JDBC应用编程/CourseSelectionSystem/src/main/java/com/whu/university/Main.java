@@ -1,7 +1,6 @@
 package com.whu.university;
 
 import com.whu.university.dao.CourseDAO;
-import com.whu.university.dao.EnrollmentDAO;
 import com.whu.university.dao.QueryDAO;
 import com.whu.university.dao.StudentDAO;
 import com.whu.university.dao.TeacherDAO;
@@ -10,9 +9,11 @@ import com.whu.university.model.Student;
 import com.whu.university.model.Teacher;
 import com.whu.university.service.EnrollmentException;
 import com.whu.university.service.EnrollmentService;
+import com.whu.university.util.ConsoleInput;
 import com.whu.university.util.DbExceptionMapper;
 
 import java.io.BufferedReader;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
@@ -56,15 +57,11 @@ public class Main {
     // 交互式菜单
     // ------------------------------------------------------------------
     private void runMenu() {
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+            ConsoleInput in = new ConsoleInput(reader);
             while (true) {
                 printMenu();
-                System.out.print("请输入选项：");
-                String line = in.readLine();
-                if (line == null || line.trim().isEmpty()) {
-                    continue;
-                }
-                switch (line.trim()) {
+                switch (in.readLine("请输入选项：")) {
                     case "0" -> {
                         System.out.println("已退出。");
                         return;
@@ -79,6 +76,8 @@ public class Main {
                     default -> System.out.println("无效选项，请重新输入。");
                 }
             }
+        } catch (EOFException e) {
+            System.out.println("\n输入已结束，已退出。");
         } catch (IOException e) {
             System.err.println("读取输入失败：" + e.getMessage());
         }
@@ -98,47 +97,127 @@ public class Main {
         System.out.println("===============================================");
     }
 
-    private void studentCrud(BufferedReader in) throws IOException {
-        System.out.println("--- 学生管理 ---");
-        System.out.print("学号："); String id = in.readLine().trim();
-        System.out.print("姓名："); String name = in.readLine().trim();
-        System.out.print("性别(MALE/FEMALE/OTHER/UNKNOWN)："); String gender = in.readLine().trim();
-        System.out.print("学院编号(如 C01)："); String college = in.readLine().trim();
-        System.out.print("专业编号(可空)："); String major = in.readLine().trim();
-        if (major.isEmpty()) major = null;
-        System.out.print("入学年份："); int year = Integer.parseInt(in.readLine().trim());
-        System.out.print("状态(ENROLLED/SUSPENDED/GRADUATED/WITHDRAWN)："); String status = in.readLine().trim();
-
-        Student s = new Student(id, name, gender, college, major, year, status);
-        try {
-            int n = studentDAO.insert(s);
-            System.out.println("新增学生成功，影响行数=" + n);
-        } catch (SQLException e) {
-            System.out.println("[失败] " + DbExceptionMapper.friendlyMessage(e));
-        }
-        try {
-            System.out.println("按学号查询：" + studentDAO.findById(id));
-        } catch (SQLException e) {
-            System.out.println("[失败] " + DbExceptionMapper.friendlyMessage(e));
+    private void studentCrud(ConsoleInput in) throws IOException {
+        while (true) {
+            printCrudMenu("学生");
+            String choice = in.readLine("请选择操作：");
+            try {
+                switch (choice) {
+                    case "0" -> { return; }
+                    case "1" -> {
+                        String id = in.readRequired("学号：", 20);
+                        reportChange("新增", "学生", studentDAO.insert(readStudent(in, id)));
+                    }
+                    case "2" -> {
+                        String id = in.readRequired("学号：", 20);
+                        Student student = studentDAO.findById(id);
+                        System.out.println(student == null ? "未找到学生，学号=" + id : student);
+                    }
+                    case "3" -> printRecords(studentDAO.findAll());
+                    case "4" -> {
+                        String id = in.readRequired("要修改的学号：", 20);
+                        Student student = studentDAO.findById(id);
+                        if (student == null) {
+                            System.out.println("未找到学生，学号=" + id);
+                        } else {
+                            System.out.println("当前信息：" + student);
+                            System.out.println("请输入修改后的完整信息（学号保持不变）：");
+                            reportChange("修改", "学生", studentDAO.update(readStudent(in, id)));
+                        }
+                    }
+                    case "5" -> {
+                        String id = in.readRequired("要删除的学号：", 20);
+                        reportChange("删除", "学生", studentDAO.delete(id));
+                    }
+                    default -> System.out.println("无效选项，请重新输入。");
+                }
+            } catch (SQLException e) {
+                System.out.println("[失败] " + DbExceptionMapper.friendlyMessage(e));
+            }
         }
     }
 
-    private void courseCrud(BufferedReader in) throws IOException {
-        System.out.println("--- 课程管理 ---");
-        System.out.print("课程号："); String id = in.readLine().trim();
-        System.out.print("课程名："); String name = in.readLine().trim();
-        System.out.print("学院编号："); String college = in.readLine().trim();
-        System.out.print("学分："); BigDecimal credits = new BigDecimal(in.readLine().trim());
-        System.out.print("学时："); int hours = Integer.parseInt(in.readLine().trim());
-        System.out.print("类别(REQUIRED/ELECTIVE)："); String type = in.readLine().trim();
-        System.out.print("是否有实验(true/false)："); boolean exp = Boolean.parseBoolean(in.readLine().trim());
+    private Student readStudent(ConsoleInput in, String id) throws IOException {
+        String name = in.readRequired("姓名：", 50);
+        String gender = in.readChoice("性别(MALE/FEMALE/OTHER/UNKNOWN)：",
+                "MALE", "FEMALE", "OTHER", "UNKNOWN");
+        String college = in.readRequired("学院编号(如 C01)：", 20);
+        String major = in.readOptional("专业编号(可空)：", 20);
+        int year = in.readInt("入学年份：", 1900, 9999);
+        String status = in.readChoice("状态(ENROLLED/SUSPENDED/GRADUATED/WITHDRAWN)：",
+                "ENROLLED", "SUSPENDED", "GRADUATED", "WITHDRAWN");
+        return new Student(id, name, gender, college, major, year, status);
+    }
 
-        Course c = new Course(id, name, college, credits, hours, type, exp, "ACTIVE");
-        try {
-            int n = courseDAO.insert(c);
-            System.out.println("新增课程成功，影响行数=" + n);
-        } catch (SQLException e) {
-            System.out.println("[失败] " + DbExceptionMapper.friendlyMessage(e));
+    private void courseCrud(ConsoleInput in) throws IOException {
+        while (true) {
+            printCrudMenu("课程");
+            String choice = in.readLine("请选择操作：");
+            try {
+                switch (choice) {
+                    case "0" -> { return; }
+                    case "1" -> {
+                        String id = in.readRequired("课程号：", 20);
+                        reportChange("新增", "课程", courseDAO.insert(readCourse(in, id)));
+                    }
+                    case "2" -> {
+                        String id = in.readRequired("课程号：", 20);
+                        Course course = courseDAO.findById(id);
+                        System.out.println(course == null ? "未找到课程，课程号=" + id : course);
+                    }
+                    case "3" -> printRecords(courseDAO.findAll());
+                    case "4" -> {
+                        String id = in.readRequired("要修改的课程号：", 20);
+                        Course course = courseDAO.findById(id);
+                        if (course == null) {
+                            System.out.println("未找到课程，课程号=" + id);
+                        } else {
+                            System.out.println("当前信息：" + course);
+                            System.out.println("请输入修改后的完整信息（课程号保持不变）：");
+                            reportChange("修改", "课程", courseDAO.update(readCourse(in, id)));
+                        }
+                    }
+                    case "5" -> {
+                        String id = in.readRequired("要删除的课程号：", 20);
+                        reportChange("删除", "课程", courseDAO.delete(id));
+                    }
+                    default -> System.out.println("无效选项，请重新输入。");
+                }
+            } catch (SQLException e) {
+                System.out.println("[失败] " + DbExceptionMapper.friendlyMessage(e));
+            }
+        }
+    }
+
+    private Course readCourse(ConsoleInput in, String id) throws IOException {
+        String name = in.readRequired("课程名：", 100);
+        String college = in.readRequired("学院编号：", 20);
+        BigDecimal credits = in.readDecimal("学分：", BigDecimal.ZERO, new BigDecimal("999.99"), 2);
+        int hours = in.readInt("学时：", 1, Integer.MAX_VALUE);
+        String type = in.readChoice("类别(REQUIRED/ELECTIVE)：", "REQUIRED", "ELECTIVE");
+        boolean exp = in.readBoolean("是否有实验(true/false)：");
+        String status = in.readChoice("状态(ACTIVE/INACTIVE)：", "ACTIVE", "INACTIVE");
+        return new Course(id, name, college, credits, hours, type, exp, status);
+    }
+
+    private void printCrudMenu(String entity) {
+        System.out.println("\n--- " + entity + "管理 ---");
+        System.out.println(" 1. 新增  2. 按编号查询  3. 查询列表  4. 修改  5. 删除  0. 返回");
+    }
+
+    private void reportChange(String operation, String entity, int rows) {
+        if (rows == 0) {
+            System.out.println("未找到对应" + entity + "记录，" + operation + "未执行。");
+        } else {
+            System.out.println(operation + entity + "成功，影响行数=" + rows);
+        }
+    }
+
+    private void printRecords(List<?> records) {
+        if (records.isEmpty()) {
+            System.out.println("暂无记录。");
+        } else {
+            records.forEach(System.out::println);
         }
     }
 
@@ -153,19 +232,18 @@ public class Main {
         }
     }
 
-    private void multiTableQueries(BufferedReader in) throws IOException {
+    private void multiTableQueries(ConsoleInput in) throws IOException {
         System.out.println("--- 多表查询 ---");
         System.out.println(" 1. 学生课表  2. 班级名单与成绩  3. 课程统计");
-        System.out.print("选择：");
-        String choice = in.readLine().trim();
+        String choice = in.readLine("选择：");
         try {
             switch (choice) {
                 case "1" -> {
-                    System.out.print("学号："); String sid = in.readLine().trim();
+                    String sid = in.readRequired("学号：", 20);
                     printList(queryDAO.studentTimetable(sid, SEMESTER_9));
                 }
                 case "2" -> {
-                    System.out.print("教学班号："); long cid = Long.parseLong(in.readLine().trim());
+                    long cid = in.readLong("教学班号：", 1, Long.MAX_VALUE);
                     printList(queryDAO.classRoster(cid));
                 }
                 case "3" -> printList(queryDAO.courseStatistics(SEMESTER_9));
@@ -176,15 +254,15 @@ public class Main {
         }
     }
 
-    private void doEnroll(BufferedReader in) throws IOException {
-        System.out.print("学号："); String sid = in.readLine().trim();
-        System.out.print("教学班号："); long cid = Long.parseLong(in.readLine().trim());
+    private void doEnroll(ConsoleInput in) throws IOException {
+        String sid = in.readRequired("学号：", 20);
+        long cid = in.readLong("教学班号：", 1, Long.MAX_VALUE);
         enroll(sid, cid);
     }
 
-    private void doDrop(BufferedReader in) throws IOException {
-        System.out.print("学号："); String sid = in.readLine().trim();
-        System.out.print("教学班号："); long cid = Long.parseLong(in.readLine().trim());
+    private void doDrop(ConsoleInput in) throws IOException {
+        String sid = in.readRequired("学号：", 20);
+        long cid = in.readLong("教学班号：", 1, Long.MAX_VALUE);
         drop(sid, cid);
     }
 
